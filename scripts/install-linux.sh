@@ -1,0 +1,73 @@
+#!/bin/bash
+# =============================================================================
+# DataShield IPv4 Blocklist - Installateur Linux
+# =============================================================================
+
+set -e
+
+INSTALL_DIR="/opt/datashield"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+info()    { echo -e "${GREEN}[INFO]${NC} $1"; }
+warn()    { echo -e "${YELLOW}[WARN]${NC} $1"; }
+error()   { echo -e "${RED}[ERROR]${NC} $1"; exit 1; }
+
+# -----------------------------------------------------------------------------
+[[ $EUID -ne 0 ]] && error "Ce script doit être exécuté en root (sudo)"
+
+# -----------------------------------------------------------------------------
+info "Vérification des dépendances..."
+apt-get update -qq
+apt-get install -y -qq curl ipset iptables
+info "Dépendances OK"
+
+# -----------------------------------------------------------------------------
+info "Installation dans $INSTALL_DIR..."
+mkdir -p "$INSTALL_DIR"
+cp "$SCRIPT_DIR/update.sh" "$INSTALL_DIR/update.sh"
+chmod +x "$INSTALL_DIR/update.sh"
+
+# Whitelist vide si inexistante
+if [[ ! -f "$INSTALL_DIR/whitelist.txt" ]]; then
+    cat > "$INSTALL_DIR/whitelist.txt" << 'WEOF'
+# DataShield - Whitelist d'IPs à ne jamais bloquer
+# Une IP par ligne, les lignes commençant par # sont ignorées
+# Exemple :
+# 203.0.113.10
+WEOF
+    info "Fichier whitelist créé : $INSTALL_DIR/whitelist.txt"
+fi
+
+# -----------------------------------------------------------------------------
+info "Installation des unités systemd..."
+cp "$SCRIPT_DIR/../systemd/datashield.service" /etc/systemd/system/
+cp "$SCRIPT_DIR/../systemd/datashield-update.service" /etc/systemd/system/
+cp "$SCRIPT_DIR/../systemd/datashield-update.timer" /etc/systemd/system/
+
+systemctl daemon-reload
+systemctl enable datashield.service
+systemctl enable datashield-update.timer
+
+# -----------------------------------------------------------------------------
+info "Premier chargement de la blocklist..."
+"$INSTALL_DIR/update.sh"
+
+systemctl start datashield-update.timer
+
+# -----------------------------------------------------------------------------
+echo ""
+echo -e "${GREEN}========================================${NC}"
+echo -e "${GREEN}  DataShield installé avec succès !${NC}"
+echo -e "${GREEN}========================================${NC}"
+echo ""
+echo "  Logs          : tail -f /var/log/datashield.log"
+echo "  IPs actives   : ipset list datashield | grep 'Number of entries'"
+echo "  Whitelist     : $INSTALL_DIR/whitelist.txt"
+echo "  MàJ manuelle  : systemctl start datashield-update.service"
+echo "  Prochain timer: systemctl list-timers datashield-update.timer"
+echo ""

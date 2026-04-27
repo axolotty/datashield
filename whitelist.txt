@@ -1,0 +1,11 @@
+# DataShield - Whitelist
+# IPs à ne JAMAIS bloquer, peu importe la blocklist source.
+# Une IP par ligne. Les lignes commençant par # sont ignorées.
+#
+# Exemples typiques :
+#   - Ton IP de management/admin
+#   - IP de ton monitoring (Zabbix, Grafana, UptimeRobot...)
+#   - IP de CDN légitimes si false positive constaté
+#
+# 203.0.113.10
+# 198.51.100.42

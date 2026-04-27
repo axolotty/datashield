@@ -1,0 +1,10 @@
+[Unit]
+Description=DataShield IPv4 Blocklist - timer toutes les 6h
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=6h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

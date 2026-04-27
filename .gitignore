@@ -1,0 +1,10 @@
+# Logs
+*.log
+
+# Fichiers temporaires
+*.tmp
+*.bak
+
+# OS
+.DS_Store
+Thumbs.db

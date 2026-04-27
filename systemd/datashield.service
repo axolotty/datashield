@@ -1,0 +1,14 @@
+[Unit]
+Description=DataShield IPv4 Blocklist - chargement initial au boot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/datashield/update.sh
+RemainAfterExit=yes
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=DataShield IPv4 Blocklist - mise à jour périodique
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/datashield/update.sh
+StandardOutput=journal
+StandardError=journal
