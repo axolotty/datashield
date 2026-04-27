@@ -9,10 +9,12 @@ Charge et maintient à jour une blocklist d'environ **100 000 IPs malveillantes*
 ## Fonctionnalités
 
 - Chargement atomique de la blocklist via `ipset swap` (zéro interruption à la mise à jour)
+- Barre de progression lors du chargement de l'ipset
 - Mise à jour automatique toutes les 6h via timer systemd
 - Rechargement au boot via service systemd
 - Support d'une whitelist locale pour ne jamais bloquer vos IPs légitimes
-- Installateur et désinstallateur en une commande
+- Installateur, désinstallateur et script de mise à jour en une commande
+- Symlink vers le repo git — un `upgrade.sh` suffit pour tout mettre à jour
 - Log horodaté dans `/var/log/datashield.log`
 
 ---
@@ -20,7 +22,7 @@ Charge et maintient à jour une blocklist d'environ **100 000 IPs malveillantes*
 ## Prérequis
 
 - Linux avec systemd (Debian 11+, Ubuntu 22.04+, etc.)
-- `curl`, `ipset`, `iptables` (installés automatiquement par le script)
+- `curl`, `ipset`, `iptables`, `git` (installés automatiquement par le script)
 - Accès root
 
 ---
@@ -35,10 +37,32 @@ sudo scripts/install-linux.sh
 ```
 
 Le script effectue dans l'ordre :
-1. Installation des dépendances (`curl`, `ipset`, `iptables`)
-2. Copie des fichiers dans `/opt/datashield/`
-3. Installation et activation des unités systemd
-4. Premier chargement de la blocklist
+1. Installation des dépendances (`curl`, `ipset`, `iptables`, `git`)
+2. Création d'un symlink `/opt/datashield/update.sh` → `scripts/update.sh` dans le repo
+3. Sauvegarde du chemin du repo dans `/opt/datashield/repo.path`
+4. Installation et activation des unités systemd
+5. Premier chargement de la blocklist
+
+---
+
+## Mise à jour
+
+```bash
+sudo scripts/upgrade.sh
+```
+
+Le script `upgrade.sh` :
+- Récupère le chemin du repo depuis `/opt/datashield/repo.path`
+- Fait un `git pull`
+- Affiche les fichiers modifiés
+- Recharge systemd automatiquement si les unités ont changé
+- Aucune recopie nécessaire — le symlink pointe toujours sur la bonne version
+
+> **Installation existante sans symlink ?** Faire la bascule une seule fois :
+> ```bash
+> ln -sf ~/datashield/scripts/update.sh /opt/datashield/update.sh
+> echo ~/datashield > /opt/datashield/repo.path
+> ```
 
 ---
 
@@ -49,6 +73,7 @@ datashield/
 ├── scripts/
 │   ├── update.sh           # Téléchargement et rechargement de la blocklist
 │   ├── install-linux.sh    # Installateur
+│   ├── upgrade.sh          # Mise à jour depuis le repo git
 │   └── uninstall.sh        # Désinstallateur complet
 ├── systemd/
 │   ├── datashield.service          # Chargement au démarrage du système
@@ -80,12 +105,12 @@ Le fichier est relu à chaque mise à jour — toute modification est prise en c
 
 Par défaut le script utilise la **Full List** (~100k IPs). Pour les environnements avec des contraintes mémoire, éditer la variable `LIST_URL` dans `scripts/update.sh` :
 
-| Variante    | Taille    | Fichier source                                  |
-|-------------|-----------|--------------------------------------------------|
-| Full List   | ~100k IPs | `prod_data-shield_ipv4_blocklist.txt`            |
-| Split A     | ~30k IPs  | `prod_aa_data-shield_ipv4_blocklist.txt`         |
-| Split B     | ~30k IPs  | `prod_ab_data-shield_ipv4_blocklist.txt`         |
-| Split C     | ~30k IPs  | `prod_ac_data-shield_ipv4_blocklist.txt`         |
+| Variante  | Taille    | Fichier source                           |
+|-----------|-----------|------------------------------------------|
+| Full List | ~100k IPs | `prod_data-shield_ipv4_blocklist.txt`    |
+| Split A   | ~30k IPs  | `prod_aa_data-shield_ipv4_blocklist.txt` |
+| Split B   | ~30k IPs  | `prod_ab_data-shield_ipv4_blocklist.txt` |
+| Split C   | ~30k IPs  | `prod_ac_data-shield_ipv4_blocklist.txt` |
 
 Les URLs raw sont disponibles sur GitHub, GitLab, jsDelivr CDN, BitBucket et Codeberg — voir le [README source](https://github.com/duggytuxy/Data-Shield_IPv4_Blocklist).
 
@@ -116,7 +141,7 @@ iptables -L FORWARD -n --line-numbers | grep datashield
 # Suivre les logs en temps réel
 tail -f /var/log/datashield.log
 
-# Déclencher une mise à jour manuelle
+# Déclencher une mise à jour manuelle de la blocklist
 systemctl start datashield-update.service
 
 # Voir la date de la prochaine mise à jour planifiée
@@ -124,6 +149,9 @@ systemctl list-timers datashield-update.timer
 
 # Statut général
 systemctl status datashield.service
+
+# Mettre à jour les scripts depuis le repo
+sudo scripts/upgrade.sh
 ```
 
 ---
