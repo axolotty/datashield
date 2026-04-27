@@ -1,6 +1,6 @@
 # DataShield Deployer
 
-Scripts d'intégration de la [Data-Shield IPv4 Blocklist](https://github.com/duggytuxy/Data-Shield_IPv4_Blocklist) pour Linux (systemd) et UCG-Ultra (UniFi OS).
+Scripts d'intégration de la [Data-Shield IPv4 Blocklist](https://github.com/duggytuxy/Data-Shield_IPv4_Blocklist) pour Linux (systemd).
 
 Blocklist source : ~100 000 IPs malveillantes, mise à jour toutes les 6h.
 
@@ -11,11 +11,9 @@ Blocklist source : ~100 000 IPs malveillantes, mise à jour toutes les 6h.
 ```
 datashield/
 ├── scripts/
-│   ├── update.sh          # Script de mise à jour (Linux)
-│   ├── update-ucg.sh      # Script de mise à jour (UCG-Ultra)
-│   ├── install-linux.sh   # Installateur Linux
-│   ├── install-ucg.sh     # Installateur UCG-Ultra
-│   └── uninstall.sh       # Désinstallateur (Linux + UCG)
+│   ├── update.sh          # Script de mise à jour
+│   ├── install-linux.sh   # Installateur
+│   └── uninstall.sh       # Désinstallateur
 ├── systemd/
 │   ├── datashield.service         # Chargement au boot
 │   ├── datashield-update.service  # Service de mise à jour
@@ -28,8 +26,6 @@ datashield/
 
 ## Installation rapide
 
-### Linux (Debian/Ubuntu)
-
 ```bash
 git clone <ton-repo> datashield
 cd datashield
@@ -38,24 +34,6 @@ sudo scripts/install-linux.sh
 ```
 
 Installe dans `/opt/datashield/`, configure systemd et lance un premier chargement.
-
-### UCG-Ultra (UniFi OS)
-
-Copier le projet sur l'UCG via SCP :
-
-```bash
-scp -r datashield/ root@192.168.1.1:/tmp/
-```
-
-Puis sur l'UCG :
-
-```bash
-cd /tmp/datashield
-chmod +x scripts/*.sh
-scripts/install-ucg.sh
-```
-
-Installe dans `/data/datashield/` (persistant aux updates), configure cron et hook on-boot.
 
 ---
 
@@ -74,9 +52,9 @@ Avant l'installation, éditer `whitelist.txt` (ou `/opt/datashield/whitelist.txt
 
 ### Changer l'URL de la blocklist
 
-Modifier la variable `LIST_URL` dans le script `update.sh`. Les listes disponibles :
+Modifier la variable `LIST_URL` dans `scripts/update.sh`. Les listes disponibles :
 
-| Variante | Taille | URL |
+| Variante | Taille | Fichier |
 |---|---|---|
 | Full List | ~100k IPs | `prod_data-shield_ipv4_blocklist.txt` |
 | Split A | 30k IPs | `prod_aa_data-shield_ipv4_blocklist.txt` |
@@ -101,13 +79,10 @@ iptables -L FORWARD -n --line-numbers | grep datashield
 # Logs
 tail -f /var/log/datashield.log
 
-# Mise à jour manuelle (Linux)
+# Mise à jour manuelle
 systemctl start datashield-update.service
 
-# Mise à jour manuelle (UCG)
-/data/datashield/update.sh
-
-# Prochain timer (Linux)
+# Prochain timer
 systemctl list-timers datashield-update.timer
 ```
 
@@ -119,13 +94,13 @@ systemctl list-timers datashield-update.timer
 sudo scripts/uninstall.sh
 ```
 
-Supprime les règles iptables, le ipset, les unités systemd (Linux) ou le cron/hook (UCG), et les fichiers installés.
+Supprime les règles iptables, le ipset, les unités systemd et les fichiers installés.
 
 ---
 
 ## Sens du trafic
 
-> ✅ **WAN → LAN uniquement** (inbound) — c'est l'usage prévu et configuré par ces scripts.  
+> ✅ **WAN → LAN uniquement** (inbound) — c'est l'usage prévu et configuré par ces scripts.
 > ⛔ Ne pas appliquer en sortie LAN → WAN.
 
 ---

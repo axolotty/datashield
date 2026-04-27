@@ -49,16 +49,6 @@ if command -v systemctl &>/dev/null; then
     info "Répertoire /opt/datashield supprimé"
 fi
 
-# UCG-Ultra / UniFi OS
-if [[ -d "/data/datashield" ]]; then
-    rm -rf /data/datashield
-    info "Répertoire /data/datashield supprimé"
-fi
-if [[ -f "/data/on_boot.d/99-datashield.sh" ]]; then
-    rm -f /data/on_boot.d/99-datashield.sh
-    info "Hook on-boot supprimé"
-fi
-
 # Cron
 ( crontab -l 2>/dev/null | grep -v "datashield" ) | crontab - 2>/dev/null || true
 info "Entrée cron supprimée"
