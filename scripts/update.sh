@@ -56,9 +56,29 @@ fi
 ipset create "${IPSET_NAME}_tmp" hash:ip maxelem 200000 2>/dev/null \
     || ipset flush "${IPSET_NAME}_tmp"
 
-grep -v "^#\|^$" "$TMP_FILE" | while read -r ip; do
+# Chargement avec barre de progression
+COUNT=0
+STEP=$((TOTAL / 50))
+[[ $STEP -lt 1 ]] && STEP=1
+
+progress_bar() {
+    local current=$1 total=$2
+    local filled=$(( current * 50 / total ))
+    local empty=$(( 50 - filled ))
+    local pct=$(( current * 100 / total ))
+    printf "\r  [%-50s] %d%% (%d/%d)" \
+        "$(printf '#%.0s' $(seq 1 $filled))$(printf '.%.0s' $(seq 1 $empty))" \
+        "$pct" "$current" "$total"
+}
+
+while IFS= read -r ip; do
     ipset add "${IPSET_NAME}_tmp" "$ip" 2>/dev/null
-done
+    (( COUNT++ ))
+    (( COUNT % STEP == 0 )) && progress_bar "$COUNT" "$TOTAL"
+done < <(grep -v "^#\|^$" "$TMP_FILE")
+
+progress_bar "$TOTAL" "$TOTAL"
+printf "\n"
 
 ipset swap "${IPSET_NAME}_tmp" "$IPSET_NAME"
 ipset destroy "${IPSET_NAME}_tmp"
