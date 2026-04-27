@@ -1,39 +1,63 @@
 # DataShield Deployer
 
-Scripts d'intégration de la [Data-Shield IPv4 Blocklist](https://github.com/duggytuxy/Data-Shield_IPv4_Blocklist) pour Linux (systemd).
+> Scripts d'intégration de la [Data-Shield IPv4 Blocklist](https://github.com/duggytuxy/Data-Shield_IPv4_Blocklist) pour serveurs Linux.
 
-Blocklist source : ~100 000 IPs malveillantes, mise à jour toutes les 6h.
-
----
-
-## Structure
-
-```
-datashield/
-├── scripts/
-│   ├── update.sh          # Script de mise à jour
-│   ├── install-linux.sh   # Installateur
-│   └── uninstall.sh       # Désinstallateur
-├── systemd/
-│   ├── datashield.service         # Chargement au boot
-│   ├── datashield-update.service  # Service de mise à jour
-│   └── datashield-update.timer    # Timer toutes les 6h
-├── whitelist.txt           # IPs à ne jamais bloquer (exemple)
-└── README.md
-```
+Charge et maintient à jour une blocklist d'environ **100 000 IPs malveillantes** via `ipset` + `iptables`, avec mise à jour automatique toutes les **6 heures** grâce à systemd.
 
 ---
 
-## Installation rapide
+## Fonctionnalités
+
+- Chargement atomique de la blocklist via `ipset swap` (zéro interruption à la mise à jour)
+- Mise à jour automatique toutes les 6h via timer systemd
+- Rechargement au boot via service systemd
+- Support d'une whitelist locale pour ne jamais bloquer vos IPs légitimes
+- Installateur et désinstallateur en une commande
+- Log horodaté dans `/var/log/datashield.log`
+
+---
+
+## Prérequis
+
+- Linux avec systemd (Debian 11+, Ubuntu 22.04+, etc.)
+- `curl`, `ipset`, `iptables` (installés automatiquement par le script)
+- Accès root
+
+---
+
+## Installation
 
 ```bash
-git clone <ton-repo> datashield
+git clone https://github.com/axolotty/datashield.git
 cd datashield
 chmod +x scripts/*.sh
 sudo scripts/install-linux.sh
 ```
 
-Installe dans `/opt/datashield/`, configure systemd et lance un premier chargement.
+Le script effectue dans l'ordre :
+1. Installation des dépendances (`curl`, `ipset`, `iptables`)
+2. Copie des fichiers dans `/opt/datashield/`
+3. Installation et activation des unités systemd
+4. Premier chargement de la blocklist
+
+---
+
+## Structure du projet
+
+```
+datashield/
+├── scripts/
+│   ├── update.sh           # Téléchargement et rechargement de la blocklist
+│   ├── install-linux.sh    # Installateur
+│   └── uninstall.sh        # Désinstallateur complet
+├── systemd/
+│   ├── datashield.service          # Chargement au démarrage du système
+│   ├── datashield-update.service   # Service de mise à jour ponctuelle
+│   └── datashield-update.timer     # Timer toutes les 6h
+├── whitelist.txt            # IPs à ne jamais bloquer (à compléter avant install)
+├── LICENSE
+└── README.md
+```
 
 ---
 
@@ -41,49 +65,65 @@ Installe dans `/opt/datashield/`, configure systemd et lance un premier chargeme
 
 ### Whitelist
 
-Avant l'installation, éditer `whitelist.txt` (ou `/opt/datashield/whitelist.txt` après install) pour y ajouter les IPs à ne jamais bloquer :
+Avant l'installation, renseigner `whitelist.txt` avec les IPs à exclure de tout blocage (IP d'admin, monitoring, etc.) :
 
 ```
-# Mon IP d'admin
+# IP d'administration
 203.0.113.10
 # Monitoring Zabbix
 198.51.100.42
 ```
 
-### Changer l'URL de la blocklist
+Le fichier est relu à chaque mise à jour — toute modification est prise en compte au prochain cycle sans réinstallation.
 
-Modifier la variable `LIST_URL` dans `scripts/update.sh`. Les listes disponibles :
+### Changer la variante de liste
 
-| Variante | Taille | Fichier |
-|---|---|---|
-| Full List | ~100k IPs | `prod_data-shield_ipv4_blocklist.txt` |
-| Split A | 30k IPs | `prod_aa_data-shield_ipv4_blocklist.txt` |
-| Split B | 30k IPs | `prod_ab_data-shield_ipv4_blocklist.txt` |
-| Split C | 30k IPs | `prod_ac_data-shield_ipv4_blocklist.txt` |
+Par défaut le script utilise la **Full List** (~100k IPs). Pour les environnements avec des contraintes mémoire, éditer la variable `LIST_URL` dans `scripts/update.sh` :
+
+| Variante    | Taille    | Fichier source                                  |
+|-------------|-----------|--------------------------------------------------|
+| Full List   | ~100k IPs | `prod_data-shield_ipv4_blocklist.txt`            |
+| Split A     | ~30k IPs  | `prod_aa_data-shield_ipv4_blocklist.txt`         |
+| Split B     | ~30k IPs  | `prod_ab_data-shield_ipv4_blocklist.txt`         |
+| Split C     | ~30k IPs  | `prod_ac_data-shield_ipv4_blocklist.txt`         |
+
+Les URLs raw sont disponibles sur GitHub, GitLab, jsDelivr CDN, BitBucket et Codeberg — voir le [README source](https://github.com/duggytuxy/Data-Shield_IPv4_Blocklist).
+
+---
+
+## Sens du trafic
+
+> ✅ **WAN → LAN uniquement** — la blocklist filtre le trafic entrant depuis Internet.  
+> ⛔ **Ne pas appliquer en LAN → WAN** — risque de bloquer des flux légitimes sortants.
+
+Les règles sont appliquées sur les chaînes `INPUT` et `FORWARD`.
 
 ---
 
 ## Commandes utiles
 
 ```bash
-# Nombre d'IPs actives
+# Nombre d'IPs actives dans le blocklist
 ipset list datashield | grep "Number of entries"
 
-# Tester si une IP est bloquée
+# Vérifier si une IP spécifique est bloquée
 ipset test datashield 185.220.101.1
 
-# Voir les règles iptables
+# Afficher les règles iptables actives
 iptables -L INPUT -n --line-numbers | grep datashield
 iptables -L FORWARD -n --line-numbers | grep datashield
 
-# Logs
+# Suivre les logs en temps réel
 tail -f /var/log/datashield.log
 
-# Mise à jour manuelle
+# Déclencher une mise à jour manuelle
 systemctl start datashield-update.service
 
-# Prochain timer
+# Voir la date de la prochaine mise à jour planifiée
 systemctl list-timers datashield-update.timer
+
+# Statut général
+systemctl status datashield.service
 ```
 
 ---
@@ -94,18 +134,12 @@ systemctl list-timers datashield-update.timer
 sudo scripts/uninstall.sh
 ```
 
-Supprime les règles iptables, le ipset, les unités systemd et les fichiers installés.
+Supprime dans l'ordre : les règles `iptables`, le `ipset`, les unités systemd, et le répertoire `/opt/datashield`.
 
 ---
 
-## Sens du trafic
+## Licence
 
-> ✅ **WAN → LAN uniquement** (inbound) — c'est l'usage prévu et configuré par ces scripts.
-> ⛔ Ne pas appliquer en sortie LAN → WAN.
+Les scripts de ce dépôt sont distribués sous licence **MIT** — voir [LICENSE](./LICENSE).
 
----
-
-## Crédits
-
-- Blocklist source : [duggytuxy/Data-Shield_IPv4_Blocklist](https://github.com/duggytuxy/Data-Shield_IPv4_Blocklist) — Duggy Tuxy (Laurent Minne), licence GNU GPLv3
-- Scripts d'intégration : usage libre
+La blocklist source [Data-Shield IPv4 Blocklist Community](https://github.com/duggytuxy/Data-Shield_IPv4_Blocklist) est l'œuvre de **Duggy Tuxy (Laurent Minne)** et reste distribuée sous licence **GNU GPL v3**.

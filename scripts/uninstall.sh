@@ -1,7 +1,7 @@
 #!/bin/bash
 # =============================================================================
 # DataShield IPv4 Blocklist - Désinstallateur
-# Supporte Linux (systemd) et UCG-Ultra (UniFi OS)
+# Supporte Linux (systemd)
 # =============================================================================
 
 RED='\033[0;31m'
