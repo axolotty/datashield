@@ -40,8 +40,9 @@ Le script effectue dans l'ordre :
 1. Installation des dépendances (`curl`, `ipset`, `iptables`, `git`)
 2. Création d'un symlink `/opt/datashield/update.sh` → `scripts/update.sh` dans le repo
 3. Sauvegarde du chemin du repo dans `/opt/datashield/repo.path`
-4. Installation et activation des unités systemd
-5. Premier chargement de la blocklist
+4. Copie de `whitelist.txt` vers `/opt/datashield/whitelist.txt`, sauf si ce fichier existe déjà
+5. Installation et activation des unités systemd
+6. Premier chargement de la blocklist
 
 ---
 
@@ -99,7 +100,7 @@ Avant l'installation, renseigner `whitelist.txt` avec les IPs à exclure de tout
 198.51.100.42
 ```
 
-Le fichier est relu à chaque mise à jour — toute modification est prise en compte au prochain cycle sans réinstallation.
+À la première installation, ce fichier est copié vers `/opt/datashield/whitelist.txt`. **Après l'installation, c'est cette copie qu'il faut modifier** : elle est relue à chaque mise à jour, sans réinstallation, et n'est jamais écrasée par l'installateur.
 
 ### Changer la variante de liste
 

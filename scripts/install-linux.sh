@@ -40,15 +40,19 @@ info "Symlink créé : $INSTALL_DIR/update.sh → $SCRIPT_DIR/update.sh"
 echo "$REPO_DIR" > "$INSTALL_DIR/repo.path"
 info "Chemin du repo sauvegardé : $(cat "$INSTALL_DIR/repo.path")"
 
-# Whitelist vide si inexistante
+# Whitelist : reprise depuis le repo à la première installation, jamais écrasée ensuite
 if [[ ! -f "$INSTALL_DIR/whitelist.txt" ]]; then
-    cat > "$INSTALL_DIR/whitelist.txt" << 'WEOF'
-# DataShield - Whitelist d'IPs à ne jamais bloquer
-# Une IP par ligne, les lignes commençant par # sont ignorées
-# Exemple :
-# 203.0.113.10
-WEOF
-    info "Fichier whitelist créé : $INSTALL_DIR/whitelist.txt"
+    cp "$REPO_DIR/whitelist.txt" "$INSTALL_DIR/whitelist.txt"
+    info "Whitelist copiée depuis le repo : $INSTALL_DIR/whitelist.txt"
+else
+    info "Whitelist existante conservée : $INSTALL_DIR/whitelist.txt"
+    # Signaler les IPs renseignées dans le repo mais absentes de la whitelist active
+    MISSING="$(grep -vxFf "$INSTALL_DIR/whitelist.txt" "$REPO_DIR/whitelist.txt" | grep -v '^#\|^$' || true)"
+    if [[ -n "$MISSING" ]]; then
+        warn "IPs présentes dans $REPO_DIR/whitelist.txt mais absentes de la whitelist active :"
+        echo "$MISSING"
+        warn "Les ajouter dans $INSTALL_DIR/whitelist.txt si elles ne doivent pas être bloquées"
+    fi
 fi
 
 # -----------------------------------------------------------------------------
